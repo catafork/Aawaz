@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Aawaz — Civic intelligence for Nepal</title>
+    <meta
+      name="description"
+      content="Aawaz lets citizens report local civic issues by text, photo or Nepali voice and helps municipalities triage, route and resolve them."
+    />
+    <meta name="theme-color" content="#132a3e" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Aawaz" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="stylesheet" href="static/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="static/css/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="boot-shell">
+        <div class="boot-mark" aria-hidden="true"></div>
+        <p>Loading Aawaz…</p>
+      </div>
+    </div>
+    <div id="toast-root" class="toast-stack" aria-live="polite"></div>
+    <script src="static/vendor/leaflet/leaflet.js"></script>
+    <script type="module" src="static/js/app.js"></script>
+  </body>
+</html>
