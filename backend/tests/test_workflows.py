@@ -359,3 +359,22 @@ def test_municipal_admin_password_login(app):
     ov = c.get("/api/municipal/overview?municipalityId=5")
     assert ov.status_code == 200
     assert ov.json()["municipality"]["name"] == "Kathmandu"
+
+
+def test_email_password_login(app):
+    from fastapi.testclient import TestClient
+    from backend.db.seed import DEMO_PASSWORD
+
+    c = TestClient(app)
+    bad = c.post("/api/auth/login", json={"email": "citizen@aawaz.demo", "password": "wrong-password"})
+    assert bad.status_code == 401
+    assert bad.json()["error"]["code"] == "invalid_credentials"
+
+    ok = c.post("/api/auth/login", json={"email": "Citizen@Aawaz.Demo", "password": DEMO_PASSWORD})
+    assert ok.status_code == 200
+    assert ok.json()["user"]["role"] == "citizen"
+    assert c.get("/api/auth/me").json()["user"]["email"] == "citizen@aawaz.demo"
+
+    admin = TestClient(app).post("/api/auth/login", json={"email": "admin@aawaz.demo", "password": DEMO_PASSWORD})
+    assert admin.status_code == 200
+    assert admin.json()["user"]["role"] == "admin"

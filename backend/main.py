@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.config import config
 from backend.db.database import close_db
-from backend.db.seed import ensure_base_data
+from backend.db.seed import ensure_base_data, ensure_demo_passwords
 from backend.lib.errors import AppError, not_found
 from backend.lib.time_utils import now_iso
 from backend.middleware.rate_limit import api_limiter
@@ -63,6 +63,7 @@ def create_app() -> FastAPI:
     async def lifespan(_app: FastAPI):
         config.upload_dir.mkdir(parents=True, exist_ok=True)
         ensure_base_data()
+        ensure_demo_passwords()
         yield
         await refinement_idle()
         close_db()

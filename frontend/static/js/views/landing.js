@@ -25,8 +25,7 @@ export async function renderLandingView(root) {
             <span>Aawaz</span>
           </a>
           <div class="nav-actions">
-            <a class="btn btn-sm btn-ghost-light" href="/login?mode=municipal">Municipal Panel</a>
-            <a class="btn btn-sm btn-primary" href="/login">Citizen Sign in</a>
+            <a class="btn btn-sm btn-primary" href="/login">Sign in</a>
           </div>
         </div>
       </header>
@@ -230,10 +229,9 @@ export async function renderLandingView(root) {
       <section class="landing-cta">
         <div class="cta-content">
           <h2>Ready to Make a Difference?</h2>
-          <p>Join thousands of citizens improving their wards. Sign in with Google or try our demo accounts.</p>
+          <p>Join citizens improving their wards. Sign in with email or Google.</p>
           <div class="cta-actions">
-            <a href="/login" class="btn btn-primary btn-lg">Start Reporting</a>
-            <a href="/login?mode=municipal" class="btn btn-ghost-light btn-lg">Municipal Control Panel</a>
+            <a href="/login" class="btn btn-primary btn-lg">Sign in</a>
           </div>
         </div>
       </section>
@@ -251,16 +249,16 @@ export async function renderLandingView(root) {
             <p>Aawaz — Civic Intelligence Platform for Nepal</p>
           </div>
           <div class="footer-links">
-            <h4>Citizen</h4>
-            <a href="/login">Citizen Sign in</a>
-            <a href="/report/new">Report Issue</a>
-            <a href="/explore">Explore</a>
-            <a href="/leaderboard">Local Heroes</a>
+            <h4>Account</h4>
+            <a href="/login">Sign in</a>
+            <a href="/login">Report Issue</a>
+            <a href="/login">Explore</a>
+            <a href="/login">Local Heroes</a>
           </div>
           <div class="footer-links">
             <h4>Municipal</h4>
-            <a href="/login?mode=municipal">Municipal Control Panel</a>
-            <a href="/municipal">Triage Queue</a>
+            <a href="/login">Municipal Officers</a>
+            <a href="/login">Triage Queue</a>
           </div>
           <div class="footer-links">
             <h4>Platform</h4>

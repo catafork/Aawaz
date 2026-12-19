@@ -6,6 +6,7 @@ import { refreshSession, showToast, state } from '../state.js';
 export async function renderLoginView(root) {
   const params = new URLSearchParams(routeSearch());
   const errParam = params.get('error');
+  const next = params.get('next') || '/';
   const errLabels = {
     google_not_configured: 'Google sign-in is not configured on this server.',
     google_cancelled: 'Google sign-in was cancelled.',
@@ -14,181 +15,182 @@ export async function renderLoginView(root) {
     google_failed: 'Google sign-in failed. Please try again.',
   };
 
-  let activeTab = params.get('mode') === 'municipal' || params.get('next') === '/municipal' ? 'municipal' : 'citizen';
-
   root.innerHTML = `
-    <div class="login-grid">
-      <section class="stack-md">
-        <span class="hero-eyebrow">Aawaz · Nepal Civic Intelligence</span>
-        <h1>Speak or snap a local issue. Track it until your municipality resolves it.</h1>
-        <p class="page-subtitle">
-          Built for all 753 municipalities across Nepal. Citizens report potholes, uncollected waste, blocked drains, and broken infrastructure by Nepali voice, text, or photo — even offline.
-        </p>
+    <div class="login-shell">
+      <aside class="login-hero" aria-hidden="true">
+        <div class="hero-bg"></div>
+        <div class="hero-content">
+          <div class="hero-badge">
+            <span class="badge-dot"></span>
+            <span>Nepal's Civic Intelligence Platform</span>
+          </div>
 
-        <div class="hero-features">
-          <div class="hero-feature-tile">
-            <strong>Nepali voice &amp; AI triage</strong>
-            <span class="small soft">Record your issue in नेपाली or English. AI classifies sector, urgency, and suggested department.</span>
-          </div>
-          <div class="hero-feature-tile">
-            <strong>753 municipalities &amp; GPS</strong>
-            <span class="small soft">Automatic boundary detection maps coordinates to Province, District, Municipality, and Ward.</span>
-          </div>
-          <div class="hero-feature-tile">
-            <strong>Offline-first PWA outbox</strong>
-            <span class="small soft">Reports saved in IndexedDB when offline and automatically synced when signal returns.</span>
-          </div>
-          <div class="hero-feature-tile">
-            <strong>Community &amp; Local Heroes</strong>
-            <span class="small soft">Neighbours verify real fixes on the ground and earn validated monthly XP.</span>
+          <h1 class="hero-title">
+            Your Voice,<br />
+            <span class="hero-accent">Actionable Change</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            Report potholes, blocked drains, unmanaged waste, and damaged infrastructure
+            using text, photos, or <strong>Nepali voice</strong>. Works offline, syncs automatically.
+          </p>
+
+          <ul class="hero-benefits">
+            <li>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span>753 Municipalities covered</span>
+            </li>
+            <li>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span>Real-time sync &amp; offline support</span>
+            </li>
+            <li>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span>Nepali voice → AI triage</span>
+            </li>
+          </ul>
+
+          <div class="hero-trust">
+            <p class="trust-label">Built for citizens across Nepal</p>
+            <div class="trust-meta">
+              <span class="trust-stat"><strong>6,743</strong> Wards</span>
+              <span class="trust-divider"></span>
+              <span class="trust-stat"><strong>100%</strong> Free</span>
+              <span class="trust-divider"></span>
+              <span class="trust-stat"><strong>Privacy</strong> First</span>
+            </div>
           </div>
         </div>
-      </section>
+      </aside>
 
-      <section class="card stack-md">
-        <div class="row-between">
-          <h2>Sign in to Aawaz</h2>
-          <div class="segmented" id="login-mode-tabs">
-            <button type="button" data-tab="citizen" class="${activeTab === 'citizen' ? 'active' : ''}">Citizen</button>
-            <button type="button" data-tab="municipal" class="${activeTab === 'municipal' ? 'active' : ''}">Municipal Panel</button>
-          </div>
-        </div>
+      <main class="login-main">
+        <div class="login-card">
+          <header class="login-header">
+            <a href="/" class="login-brand" aria-label="Aawaz Home">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              </svg>
+              <span>Aawaz</span>
+            </a>
+          </header>
 
-        ${errParam ? `<div class="banner banner-error">${esc(errLabels[errParam] || 'Could not sign in. Please try again.')}</div>` : ''}
+          <div class="login-heading">
+            <h2>Sign in to your account</h2>
+            <p class="muted small">One account for citizens and municipal officers.</p>
+          </div>
 
-        <div id="citizen-login-pane" class="stack-md" style="display:${activeTab === 'citizen' ? 'flex' : 'none'};">
-          <div id="auth-providers-box" class="stack-md">
-            <p class="muted small">Checking sign-in options…</p>
-          </div>
-        </div>
+          ${errParam ? `<div class="banner banner-error" role="alert">${esc(errLabels[errParam] || 'Could not sign in. Please try again.')}</div>` : ''}
 
-        <form id="municipal-login-pane" class="stack-md" style="display:${activeTab === 'municipal' ? 'flex' : 'none'};">
-          <div class="banner small">
-            Municipal administration control panel (simulated B2G workflow). Sign in with municipal credentials to triage incidents, inspect maps, and manage statuses.
-          </div>
-          <div class="field">
-            <label for="mun-username">Username</label>
-            <input id="mun-username" class="input" autocomplete="username" required placeholder="admin" />
-          </div>
-          <div class="field">
-            <label for="mun-password">Password</label>
-            <input id="mun-password" type="password" class="input" autocomplete="current-password" required placeholder="Enter control panel password" />
-          </div>
-          <div id="mun-login-err" class="banner banner-error" style="display:none;"></div>
-          <button type="submit" id="mun-login-btn" class="btn btn-ink" style="width:100%;">
-            Sign in to Municipal Control Panel
+          <form id="login-form" class="login-form" novalidate>
+            <div class="field">
+              <label for="login-email">Email address</label>
+              <input id="login-email" name="email" type="email" class="input" autocomplete="email" autocapitalize="none" spellcheck="false" required placeholder="you@example.com" />
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <div class="pw-wrap">
+                <input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required placeholder="Enter your password" />
+                <button type="button" id="toggle-password" class="pw-toggle" aria-label="Show password">Show</button>
+              </div>
+            </div>
+
+            <div id="login-error" class="banner banner-error" role="alert" style="display:none;"></div>
+
+            <button type="submit" id="login-submit" class="btn btn-primary btn-lg" style="width:100%;">
+              Sign in
+            </button>
+          </form>
+
+          <div class="login-divider"><span>or</span></div>
+
+          <button type="button" id="google-login-btn" class="btn btn-google" style="width:100%;">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            Continue with Google
           </button>
-        </form>
-      </section>
+          <p class="small muted login-google-hint" id="google-login-hint"></p>
+
+          <footer class="login-footer">
+            <p class="muted small text-center">By continuing, you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</p>
+            <p class="muted small text-center">Simulated municipal workflow · No government affiliation</p>
+          </footer>
+        </div>
+      </main>
     </div>
   `;
 
-  const citizenPane = document.getElementById('citizen-login-pane');
-  const munPane = document.getElementById('municipal-login-pane');
-  const tabsEl = document.getElementById('login-mode-tabs');
+  const form = document.getElementById('login-form');
+  const emailInput = document.getElementById('login-email');
+  const passwordInput = document.getElementById('login-password');
+  const errEl = document.getElementById('login-error');
+  const submitBtn = document.getElementById('login-submit');
+  const toggleBtn = document.getElementById('toggle-password');
+  const googleBtn = document.getElementById('google-login-btn');
+  let googleEnabled = false;
 
-  tabsEl.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-tab]');
-    if (!btn) return;
-    activeTab = btn.dataset.tab;
-    tabsEl.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
-    citizenPane.style.display = activeTab === 'citizen' ? 'flex' : 'none';
-    munPane.style.display = activeTab === 'municipal' ? 'flex' : 'none';
+  toggleBtn.addEventListener('click', () => {
+    const showing = passwordInput.type === 'text';
+    passwordInput.type = showing ? 'password' : 'text';
+    toggleBtn.textContent = showing ? 'Show' : 'Hide';
+    toggleBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
   });
 
-  munPane.addEventListener('submit', async (e) => {
+  function showError(message) {
+    errEl.textContent = message;
+    errEl.style.display = 'block';
+  }
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const errEl = document.getElementById('mun-login-err');
-    const btn = document.getElementById('mun-login-btn');
     errEl.style.display = 'none';
-    btn.disabled = true;
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+    if (!email || !password) {
+      showError('Enter your email and password.');
+      return;
+    }
+    submitBtn.disabled = true;
     try {
-      await api('/api/auth/municipal-login', {
-        method: 'POST',
-        json: {
-          username: document.getElementById('mun-username').value,
-          password: document.getElementById('mun-password').value,
-        },
-      });
+      await api('/api/auth/login', { method: 'POST', json: { email, password } });
       await refreshSession();
-      showToast('Signed in to Municipal Control Panel.', 'ok');
-      navigate('/municipal');
+      showToast('Signed in.', 'ok');
+      if (state.user?.role === 'officer' || state.user?.role === 'admin') {
+        navigate('/municipal');
+      } else {
+        navigate(next === '/login' ? '/' : next);
+      }
     } catch (err) {
-      errEl.textContent = errorMessage(err);
-      errEl.style.display = 'block';
-      btn.disabled = false;
+      showError(errorMessage(err));
+      submitBtn.disabled = false;
     }
   });
 
-  const box = document.getElementById('auth-providers-box');
+  googleBtn.addEventListener('click', () => {
+    if (!googleEnabled) {
+      showError('Google sign-in is not configured on this server yet.');
+      return;
+    }
+    window.location.assign(apiUrl(`/api/auth/google?next=${encodeURIComponent(next)}`));
+  });
+
   try {
     const info = await api('/api/auth/providers');
-    const parts = [];
-
-    if (info.google) {
-      parts.push(`
-        <a class="btn btn-primary" style="width:100%;" data-external="true" href="${esc(apiUrl(`/api/auth/google?next=${encodeURIComponent(params.get('next') || '/')}`))}">
-          Continue with Google
-        </a>
-      `);
-    }
-
-    if (info.dev && info.devAccounts?.length) {
-      const citizenAccounts = info.devAccounts.filter((a) => a.role === 'citizen');
-      const otherAccounts = info.devAccounts.filter((a) => a.role !== 'citizen');
-      const ordered = [...citizenAccounts, ...otherAccounts];
-      parts.push(`
-        <div class="stack-sm">
-          <div class="row-between">
-            <strong class="small">Quick development sign-in</strong>
-            <span class="badge badge-demo">Dev only</span>
-          </div>
-          <p class="small muted">Choose a citizen account to open the voice &amp; sector reporting dashboard, or switch to the Municipal Panel tab.</p>
-          <div class="stack-sm">
-            ${ordered
-              .map(
-                (acc) => `
-              <button type="button" class="dev-account-btn" data-email="${esc(acc.email)}">
-                <div>
-                  <div style="font-weight:650;">${esc(acc.name)}</div>
-                  <div class="small muted">${esc(acc.email)} · ${esc(acc.label)}</div>
-                </div>
-                <span class="badge ${acc.role === 'citizen' ? 'badge-submitted' : acc.role === 'officer' ? 'badge-under_review' : 'sev-high'}">${esc(acc.role)}</span>
-              </button>
-            `,
-              )
-              .join('')}
-          </div>
-        </div>
-      `);
-    } else if (!info.google) {
-      parts.push(`<div class="banner banner-warn">Google sign-in is not configured. Configure GOOGLE_CLIENT_ID or enable DEV_AUTH.</div>`);
-    }
-
-    box.innerHTML = parts.join('<hr style="border:none;border-top:1px solid var(--border);margin:4px 0;">');
-
-    box.querySelectorAll('.dev-account-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const email = btn.dataset.email;
-        btn.disabled = true;
-        try {
-          await api('/api/auth/dev-login', { method: 'POST', json: { email } });
-          await refreshSession();
-          showToast(`Signed in as ${email}`, 'ok');
-          if (state.user?.role === 'officer' || state.user?.role === 'admin') {
-            navigate('/municipal');
-          } else if (!state.profile) {
-            navigate('/onboarding');
-          } else {
-            navigate(params.get('next') || '/');
-          }
-        } catch (err) {
-          showToast(errorMessage(err), 'error');
-          btn.disabled = false;
-        }
-      });
-    });
-  } catch (err) {
-    box.innerHTML = `<div class="banner banner-error">${esc(errorMessage(err))}</div>`;
+    googleEnabled = Boolean(info.google);
+    document.getElementById('google-login-hint').textContent = googleEnabled
+      ? 'New here? Continue with Google to create an account instantly.'
+      : '';
+  } catch {
+    document.getElementById('google-login-hint').textContent = '';
   }
 }

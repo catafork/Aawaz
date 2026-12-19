@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from backend.config import config
 from backend.db.database import get_db
@@ -21,6 +21,7 @@ from backend.middleware.rate_limit import auth_limiter, limit_with
 from backend.services.auth import (
     OAUTH_STATE_COOKIE,
     SESSION_COOKIE,
+    authenticate_password,
     build_google_authorize_url,
     create_oauth_state,
     create_session,
@@ -161,6 +162,29 @@ def dev_login(body: DevLoginBody, response: Response) -> dict[str, Any]:
             "dev_account_not_found",
             'Demo account not found. Run "python -m backend.db.seed --demo" to create demo accounts.',
         )
+    session = create_session(user["id"])
+    _set_session_cookie(response, session["token"], session["expiresAt"])
+    return {"user": _public_user(user), "profile": get_profile(user["id"])}
+
+
+class LoginBody(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=200)
+
+    @field_validator("email")
+    @classmethod
+    def _clean_email(cls, v: str) -> str:
+        cleaned = v.strip().lower()
+        if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
+            raise ValueError("Enter a valid email address.")
+        return cleaned
+
+
+@router.post("/login", dependencies=[Depends(limit_with(auth_limiter))])
+def password_login(body: LoginBody, response: Response) -> dict[str, Any]:
+    user = authenticate_password(body.email, body.password)
+    if not user:
+        raise AppError(401, "invalid_credentials", "Invalid email or password.")
     session = create_session(user["id"])
     _set_session_cookie(response, session["token"], session["expiresAt"])
     return {"user": _public_user(user), "profile": get_profile(user["id"])}

@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS users (
   google_sub TEXT UNIQUE,
   email TEXT NOT NULL UNIQUE,
   email_verified INTEGER NOT NULL DEFAULT 0,
+  password_hash TEXT,
   role TEXT NOT NULL DEFAULT 'citizen' CHECK (role IN ('citizen','officer','admin')),
   municipality_id INTEGER REFERENCES municipalities(id),
   avatar_url TEXT,

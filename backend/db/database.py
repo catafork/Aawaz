@@ -33,6 +33,9 @@ def get_db() -> sqlite3.Connection:
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.execute("PRAGMA busy_timeout = 5000;")
         conn.executescript(SCHEMA_SQL)
+        user_cols = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "password_hash" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION};")
         _db = conn
         return _db

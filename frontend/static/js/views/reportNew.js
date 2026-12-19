@@ -2,13 +2,19 @@ import { api, errorMessage, isNetworkError } from '../api.js';
 import { createLocationPickerMap } from '../components/mapPicker.js';
 import { CATEGORY_META, CATEGORY_ORDER, clientId, esc, wardIdFor } from '../constants.js';
 import { enqueueOfflineReport, getLocationBundleCached } from '../offline.js';
-import { navigate } from '../router.js';
+import { navigate, routeSearch } from '../router.js';
 import { showToast, state } from '../state.js';
 
 export async function mountReportComposer(container, { onQueued } = {}) {
   const p = state.profile;
   let language = 'en';
   let selectedCategory = '';
+  try {
+    const initialCat = new URLSearchParams(routeSearch()).get('category');
+    if (initialCat && CATEGORY_ORDER.includes(initialCat)) selectedCategory = initialCat;
+  } catch {
+    /* ignore malformed query */
+  }
   let lat = null;
   let lng = null;
   let locationSource = 'manual';

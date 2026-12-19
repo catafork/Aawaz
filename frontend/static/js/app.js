@@ -3,8 +3,8 @@ import { initOfflineAndPwa } from './offline.js';
 import { initRouter, navigate, onRouteChange, routePathname, routeSearch } from './router.js';
 import { refreshSession, state, subscribe } from './state.js';
 import { renderAudioPermissionView } from './views/audioPermission.js';
+import { renderDashboardView } from './views/dashboard.js';
 import { renderExploreView } from './views/explore.js';
-import { renderHomeView } from './views/home.js';
 import { renderLandingView } from './views/landing.js';
 import { renderLeaderboardView } from './views/leaderboard.js';
 import { renderLoginView } from './views/login.js';
@@ -103,13 +103,13 @@ async function renderCurrentRoute() {
     await renderReportDetailView(viewRoot, reportId);
   } else if (path === '/') {
     if (user) {
-      await renderHomeView(viewRoot);
+      await renderDashboardView(viewRoot);
     } else {
       await renderLandingView(viewRoot);
     }
   } else {
     if (user) {
-      await renderHomeView(viewRoot);
+      await renderDashboardView(viewRoot);
     } else {
       await renderLandingView(viewRoot);
     }

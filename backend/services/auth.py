@@ -201,3 +201,34 @@ def upsert_google_user(info: dict[str, Any]) -> dict[str, Any]:
 def find_user_by_email(email: str) -> dict[str, Any] | None:
     row = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
     return _to_auth_user(row) if row else None
+
+
+_PASSWORD_ITERATIONS = 200_000
+
+
+def hash_password(password: str) -> str:
+    import secrets
+
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("ascii"), _PASSWORD_ITERATIONS)
+    return f"pbkdf2_sha256${_PASSWORD_ITERATIONS}${salt}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str | None) -> bool:
+    if not stored:
+        return False
+    try:
+        scheme, iterations, salt, expected_hex = stored.split("$", 3)
+        if scheme != "pbkdf2_sha256":
+            return False
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("ascii"), int(iterations))
+        return hmac.compare_digest(digest.hex(), expected_hex)
+    except (ValueError, TypeError):
+        return False
+
+
+def authenticate_password(email: str, password: str) -> dict[str, Any] | None:
+    row = get_db().execute("SELECT * FROM users WHERE email = ?", (email.strip().lower(),)).fetchone()
+    if not row or not verify_password(password, row["password_hash"]):
+        return None
+    return _to_auth_user(row)

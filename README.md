@@ -30,8 +30,9 @@ python -m backend.main
 
 Open **`http://localhost:4000`** (or `http://127.0.0.1:5500/frontend/index.html` via VS Code Live Server while `python -m backend.main` is running).
 
-- **Citizen Portal**: Use Google OAuth or any seeded citizen account on the **Citizen** tab to access the voice-first & problem-sector dashboard.
-- **Municipal Control Panel**: Switch to the **Municipal Panel** tab and sign in with username `admin` and password `admin123`.
+- **Unified Login Portal**: One sign-in form for citizens and municipal officers using email + password, or **Continue with Google**.
+- **Demo accounts** (password `aawaz123` for all): `citizen@aawaz.demo` (citizen), `admin@aawaz.demo` (municipal admin), `officer@aawaz.demo` (municipal officer). Seed with `python -m backend.db.seed --demo` if needed.
+- **Municipal Control Panel**: Signing in with `admin@aawaz.demo` / `aawaz123` opens `/municipal`.
 
 ## Tests
 

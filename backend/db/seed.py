@@ -22,8 +22,11 @@ from backend.domain.constants import (
 )
 from backend.lib.ids import generate_report_id
 from backend.lib.time_utils import now_iso, to_iso_z
+from backend.services.auth import hash_password
 from backend.services.rules import classify_with_rules
 from .database import close_db, get_db, with_transaction
+
+DEMO_PASSWORD = "aawaz123"
 
 _admin_data_cache: dict[str, Any] | None = None
 
@@ -188,6 +191,19 @@ DEMO_REPORTS = [
 ]
 
 
+def ensure_demo_passwords() -> int:
+    """Backfill passwords for seeded demo accounts that predate email/password login."""
+    db = get_db()
+    updated = 0
+    for u in DEMO_USERS:
+        cur = db.execute(
+            "UPDATE users SET password_hash = ? WHERE email = ? AND password_hash IS NULL",
+            (hash_password(DEMO_PASSWORD), u["email"]),
+        )
+        updated += cur.rowcount
+    return updated
+
+
 def _hours_ago_iso(hours: float) -> str:
     return to_iso_z(datetime.now(timezone.utc) - timedelta(hours=hours))
 
@@ -221,8 +237,8 @@ def seed_demo_data() -> dict[str, Any]:
                 user_ids[u["key"]] = int(found["id"])
                 continue
             cur = conn.execute(
-                "INSERT INTO users (email, email_verified, role, municipality_id, created_at, last_login_at) VALUES (?, 1, ?, ?, ?, ?)",
-                (u["email"], u["role"], None if u["role"] == "citizen" else municipality_id, now, now),
+                "INSERT INTO users (email, email_verified, password_hash, role, municipality_id, created_at, last_login_at) VALUES (?, 1, ?, ?, ?, ?, ?)",
+                (u["email"], hash_password(DEMO_PASSWORD), u["role"], None if u["role"] == "citizen" else municipality_id, now, now),
             )
             uid = int(cur.lastrowid)
             user_ids[u["key"]] = uid

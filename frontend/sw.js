@@ -2,9 +2,9 @@
  * and Background Sync for the offline report outbox stored in IndexedDB.
  * API responses are never cached. Uploads are cached read-through for offline viewing.
  */
-const SHELL_CACHE = 'aawaz-shell-v2';
-const ASSET_CACHE = 'aawaz-assets-v2';
-const MEDIA_CACHE = 'aawaz-media-v2';
+const SHELL_CACHE = 'aawaz-shell-v4';
+const ASSET_CACHE = 'aawaz-assets-v4';
+const MEDIA_CACHE = 'aawaz-media-v4';
 const CURRENT_CACHES = new Set([SHELL_CACHE, ASSET_CACHE, MEDIA_CACHE]);
 
 const SHELL_URLS = [
@@ -118,13 +118,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(ASSET_CACHE);
-        const cached = await cache.match(request);
-        if (cached) return cached;
         try {
           const response = await fetch(request);
           if (response.ok) cache.put(request, response.clone()).catch(() => {});
           return response;
         } catch {
+          const cached = await cache.match(request);
+          if (cached) return cached;
           const shell = await caches.open(SHELL_CACHE);
           const fallback = await shell.match(request, { ignoreSearch: true });
           return fallback || new Response('', { status: 504, statusText: 'Offline' });
