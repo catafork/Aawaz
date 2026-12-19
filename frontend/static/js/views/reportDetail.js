@@ -54,7 +54,6 @@ export async function renderReportDetailView(root, reportId) {
             <span class="report-id">${esc(report.id)}</span>
             <span class="badge badge-${esc(report.status)}">${esc(STATUS_LABELS[report.status] || report.status)}</span>
             <span class="badge sev-${esc(report.severity)}">${esc(SEVERITY_LABELS[report.severity])} · Priority ${report.priorityScore}</span>
-            ${report.isDemo ? `<span class="badge badge-demo">Demo data</span>` : ''}
           </div>
           <h1>${esc(report.summary || report.categoryLabel)}</h1>
           <p class="small muted">
@@ -174,7 +173,12 @@ export async function renderReportDetailView(root, reportId) {
             </div>
 
             ${
-              report.isOwner
+              !state.user
+                ? `<div class="banner banner-warn small row-between" style="flex-wrap:wrap; gap:10px;">
+                     <span>Sign in to verify this report, add evidence, or report your own issue.</span>
+                     <a class="btn btn-sm btn-primary" href="/login?next=${encodeURIComponent(`/reports/${report.id}`)}">Sign in</a>
+                   </div>`
+                : report.isOwner
                 ? `<p class="small muted">You submitted this report, so community verification is reserved for other citizens.</p>`
                 : report.verifications.myAction
                   ? `<div class="banner banner-ok small">You recorded a verification: <strong>${esc(VERIFICATION_LABELS[report.verifications.myAction] || report.verifications.myAction)}</strong>.</div>`

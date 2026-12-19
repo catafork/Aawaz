@@ -12,8 +12,54 @@ import {
   SEVERITY_LABELS,
 } from './municipalHelpers.js';
 
+const STATUS_COLORS = {
+  submitted: '#1d578a',
+  under_review: '#e08b1f',
+  in_progress: '#6d4fc2',
+  resolved: '#1f6e4a',
+  rejected: '#94a3ad',
+  duplicate: '#c4b69e',
+};
+
+const SEVERITY_COLORS = {
+  critical: '#c8372d',
+  high: '#d9531e',
+  medium: '#e08b1f',
+  low: '#1f6e4a',
+};
+
+function donutGradient(parts) {
+  const total = parts.reduce((sum, p) => sum + p.value, 0);
+  if (!total) return 'conic-gradient(#e5ded2 0 100%)';
+  let acc = 0;
+  const stops = parts
+    .filter((p) => p.value > 0)
+    .map((p) => {
+      const from = (acc / total) * 360;
+      acc += p.value;
+      const to = (acc / total) * 360;
+      return `${p.color} ${from.toFixed(1)}deg ${to.toFixed(1)}deg`;
+    });
+  return `conic-gradient(${stops.join(', ')})`;
+}
+
+function barRow({ label, value, max, color, meta, sub }) {
+  const pct = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0;
+  return `
+    <div class="chart-row">
+      <div class="chart-row-head">
+        <span class="chart-row-label">${label}</span>
+        <span class="chart-row-value">${meta ?? value}${sub ? ` <span class="muted">${sub}</span>` : ''}</span>
+      </div>
+      <div class="chart-track">
+        <div class="chart-fill" style="width:${pct}%; background:${color};"></div>
+      </div>
+    </div>
+  `;
+}
+
 export async function renderMunicipalView(root) {
-  root.innerHTML = `<div class="card"><p class="muted">Loading municipal workspace…</p></div>`;
+  root.innerHTML = `<div class="card"><p class="muted">Loading municipal dashboard…</p></div>`;
 
   let context;
   try {
@@ -38,41 +84,56 @@ export async function renderMunicipalView(root) {
       <div class="page-header">
         <div>
           <div class="row-wrap">
-            <h1>Municipal desk</h1>
-            <span class="badge badge-demo">Simulated municipal workflow</span>
+            <span class="hero-eyebrow">Municipal Control Panel</span>
           </div>
+          <h1>Municipal dashboard</h1>
           <p class="page-subtitle" id="mun-subtitle">Triage civic reports, assign departments, and track resolution performance.</p>
         </div>
-        ${
-          context.municipalities.length > 1
-            ? `<div class="field" style="min-width:240px;">
-                 <label for="mun-select">Municipality</label>
-                 <select id="mun-select" class="select">
-                   ${context.municipalities
-                     .map(
-                       (m) =>
-                         `<option value="${m.id}" ${m.id === selectedMunId ? 'selected' : ''}>${esc(m.name)} (${m.reportCount} reports)</option>`,
-                     )
-                     .join('')}
-                 </select>
-               </div>`
-            : ''
-        }
+        <div class="row-wrap" style="align-items:flex-end;">
+          ${
+            context.municipalities.length > 1
+              ? `<div class="field" style="min-width:240px;">
+                   <label for="mun-select">Municipality</label>
+                   <select id="mun-select" class="select">
+                     ${context.municipalities
+                       .map(
+                         (m) =>
+                           `<option value="${m.id}" ${m.id === selectedMunId ? 'selected' : ''}>${esc(m.name)} (${m.reportCount} reports)</option>`,
+                       )
+                       .join('')}
+                   </select>
+                 </div>`
+              : ''
+          }
+          <button type="button" id="mun-refresh" class="btn btn-outline">Refresh</button>
+        </div>
       </div>
 
-      <div id="mun-overview-box" class="stack-md"></div>
+      <div id="mun-overview-box" class="stack-md">
+        <div class="grid-4">
+          ${Array.from({ length: 4 })
+            .map(() => '<div class="stat-card"><div class="skeleton-line" style="width:55%"></div><div class="skeleton-line lg" style="width:35%; margin-top:10px;"></div></div>')
+            .join('')}
+        </div>
+      </div>
 
       <section class="card stack-sm">
         <div class="row-between">
-          <h2>Incident map</h2>
-          <span class="small muted">Filtered reports with GPS or map coordinates</span>
+          <div>
+            <h2 style="margin:0;">Incident map</h2>
+            <p class="small muted" style="margin:2px 0 0;">Filtered reports with GPS or map coordinates</p>
+          </div>
+          <span class="small muted" id="mun-map-count"></span>
         </div>
         <div id="mun-map" class="map-box"></div>
       </section>
 
       <section class="card stack-md">
         <div class="row-between">
-          <h2>Incident triage queue</h2>
+          <div>
+            <h2 style="margin:0;">Incident triage queue</h2>
+            <p class="small muted" style="margin:2px 0 0;">Open a report to update status, assign a department, or add a resolution note.</p>
+          </div>
           <span id="mun-total" class="small muted"></span>
         </div>
 
@@ -139,73 +200,221 @@ export async function renderMunicipalView(root) {
     if (!selectedMunId) return;
     try {
       const ov = await api(`/api/municipal/overview?municipalityId=${selectedMunId}`);
-      document.getElementById('mun-subtitle').textContent = `${ov.municipality.name} (${ov.municipality.districtName}) · ${ov.municipality.wardCount} wards`;
+      document.getElementById('mun-subtitle').textContent =
+        `${ov.municipality.name} (${ov.municipality.districtName}) · ${ov.municipality.wardCount} wards · live incident overview`;
 
       const wardOpts = ['<option value="">All wards</option>'];
       for (let w = 1; w <= ov.municipality.wardCount; w += 1) {
         wardOpts.push(`<option value="${selectedMunId * 1000 + w}">Ward ${w}</option>`);
       }
+      const currentWard = filterWard;
       wardSel.innerHTML = wardOpts.join('');
+      if (currentWard) wardSel.value = currentWard;
 
+      const currentDept = filterDept;
       deptSel.innerHTML =
         '<option value="">All departments</option>' +
         ov.byDepartment.map((d) => `<option value="${d.departmentId}">${esc(d.name)} (${d.open} open)</option>`).join('');
+      if (currentDept) deptSel.value = currentDept;
 
       const s = ov.stats;
+      const totalReports = s.total || 0;
+      const statusParts = ov.byStatus.map((row) => ({
+        label: STATUS_LABELS[row.status] || row.status,
+        value: row.count,
+        color: STATUS_COLORS[row.status] || '#94a3ad',
+      }));
+      const statusTotal = statusParts.reduce((sum, p) => sum + p.value, 0) || 1;
+      const categoryRows = ov.byCategory
+        .filter((c) => c.count > 0)
+        .sort((a, b) => b.count - a.count || b.open - a.open);
+      const maxCategory = categoryRows.length ? Math.max(...categoryRows.map((c) => c.count)) : 0;
+      const maxDept = ov.byDepartment.length ? Math.max(1, ...ov.byDepartment.map((d) => d.total)) : 1;
+      const maxSeverity = Math.max(1, ...ov.bySeverity.map((row) => row.count));
+      const topWards = ov.byWard.slice(0, 8);
+
       ovBox.innerHTML = `
         <div class="grid-4">
-          <div class="stat-card">
+          <div class="stat-card kpi-card">
             <div class="stat-label">Open queue</div>
             <div class="stat-value">${s.pending}</div>
-            <div class="small muted">${s.highPriority} high/critical</div>
+            <div class="small muted">${s.highPriority} high or critical priority</div>
           </div>
-          <div class="stat-card">
+          <div class="stat-card kpi-card">
             <div class="stat-label">Resolved</div>
             <div class="stat-value">${s.resolved}</div>
             <div class="small muted">${s.resolutionRate != null ? `${s.resolutionRate}% resolution rate` : 'No decided reports yet'}</div>
           </div>
-          <div class="stat-card">
+          <div class="stat-card kpi-card">
             <div class="stat-label">Avg resolution time</div>
             <div class="stat-value">${esc(formatHours(s.avgResolutionHours))}</div>
-            <div class="small muted">${s.total} total reports</div>
+            <div class="small muted">Across ${s.resolved} resolved report${s.resolved === 1 ? '' : 's'}</div>
           </div>
-          <div class="stat-card">
-            <div class="stat-label">AI & Demo</div>
-            <div class="stat-value">${s.aiPending}</div>
-            <div class="small muted">AI pending · ${s.demoCount} demo reports</div>
+          <div class="stat-card kpi-card">
+            <div class="stat-label">High priority open</div>
+            <div class="stat-value">${s.highPriority}</div>
+            <div class="small muted">${s.rejected} rejected · ${s.duplicate} duplicate · ${s.aiPending} awaiting AI</div>
           </div>
         </div>
 
-        <div class="grid-2">
+        <div class="chart-grid">
           <div class="card card-compact stack-sm">
-            <h3>Open by department</h3>
-            ${ov.byDepartment
-              .map(
-                (d) => `
-              <div class="row-between small">
-                <span>${esc(d.name)}</span>
-                <strong>${d.open} open <span class="muted">(${d.total} total)</span></strong>
+            <div class="row-between">
+              <h3 style="margin:0;">Status overview</h3>
+              <span class="small muted">${totalReports} total reports</span>
+            </div>
+            <div class="donut-wrap">
+              <div class="donut" style="background:${donutGradient(statusParts)};">
+                <div class="donut-hole">
+                  <span class="donut-value">${totalReports}</span>
+                  <span class="donut-label">total</span>
+                </div>
               </div>
-            `,
+              <div class="donut-legend">
+                ${statusParts
+                  .map(
+                    (p) => `
+                  <div class="legend-row">
+                    <span class="legend-dot" style="background:${p.color};"></span>
+                    <span class="legend-name">${esc(p.label)}</span>
+                    <span class="legend-value">${p.value} <span class="muted">(${Math.round((p.value / statusTotal) * 100)}%)</span></span>
+                  </div>
+                `,
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="card card-compact stack-sm">
+            <div class="row-between">
+              <h3 style="margin:0;">Reports by category</h3>
+              <span class="small muted">Total / open</span>
+            </div>
+            ${
+              categoryRows.length
+                ? categoryRows
+                    .map((c) =>
+                      barRow({
+                        label: `${CATEGORY_META[c.category]?.icon || '📋'} ${esc(c.label)}`,
+                        value: c.count,
+                        max: maxCategory,
+                        color: '#1d578a',
+                        meta: `${c.count}`,
+                        sub: `· ${c.open} open`,
+                      }),
+                    )
+                    .join('')
+                : '<p class="small muted">No reports logged yet.</p>'
+            }
+          </div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="card card-compact stack-sm">
+            <div class="row-between">
+              <h3 style="margin:0;">Department workload</h3>
+              <span class="small muted">Open vs total</span>
+            </div>
+            ${ov.byDepartment
+              .map((d) =>
+                barRow({
+                  label: esc(d.name),
+                  value: d.total,
+                  max: maxDept,
+                  color: d.open > 0 ? '#e08b1f' : '#94a3ad',
+                  meta: `${d.open} open`,
+                  sub: `· ${d.total} total`,
+                }),
               )
               .join('')}
           </div>
+
           <div class="card card-compact stack-sm">
-            <h3>Top wards</h3>
+            <div class="row-between">
+              <h3 style="margin:0;">Severity mix</h3>
+              <span class="small muted">Total / open</span>
+            </div>
+            ${ov.bySeverity
+              .slice()
+              .reverse()
+              .map((row) =>
+                barRow({
+                  label: esc(SEVERITY_LABELS[row.severity] || row.severity),
+                  value: row.count,
+                  max: maxSeverity,
+                  color: SEVERITY_COLORS[row.severity] || '#94a3ad',
+                  meta: `${row.count}`,
+                  sub: `· ${row.open} open`,
+                }),
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="card card-compact stack-sm">
+            <div class="row-between">
+              <h3 style="margin:0;">Ward performance</h3>
+              <span class="small muted">Top ${topWards.length || 0} wards</span>
+            </div>
             ${
-              ov.byWard.length
-                ? ov.byWard
-                    .slice(0, 6)
-                    .map(
-                      (w) => `
-                    <div class="row-between small">
-                      <span>Ward ${w.wardNumber}</span>
-                      <strong>${w.open} open · ${w.resolved} resolved</strong>
-                    </div>
-                  `,
-                    )
-                    .join('')
+              topWards.length
+                ? `<div class="table-wrap">
+                     <table class="data-table compact-table">
+                       <thead>
+                         <tr><th>Ward</th><th>Total</th><th>Open</th><th>Resolved</th><th style="width:32%;">Progress</th></tr>
+                       </thead>
+                       <tbody>
+                         ${topWards
+                           .map((w) => {
+                             const pct = w.total > 0 ? Math.round((w.resolved / w.total) * 100) : 0;
+                             return `
+                               <tr>
+                                 <td><strong>Ward ${w.wardNumber}</strong></td>
+                                 <td>${w.total}</td>
+                                 <td>${w.open}</td>
+                                 <td>${w.resolved}</td>
+                                 <td>
+                                   <div class="chart-track" title="${pct}% resolved">
+                                     <div class="chart-fill" style="width:${Math.max(2, pct)}%; background:#1f6e4a;"></div>
+                                   </div>
+                                 </td>
+                               </tr>
+                             `;
+                           })
+                           .join('')}
+                       </tbody>
+                     </table>
+                   </div>`
                 : '<p class="small muted">No ward reports yet.</p>'
+            }
+          </div>
+
+          <div class="card card-compact stack-sm">
+            <div class="row-between">
+              <h3 style="margin:0;">Recent reports</h3>
+              <span class="small muted">Latest activity</span>
+            </div>
+            ${
+              ov.recent.length
+                ? `<div class="activity-list">
+                     ${ov.recent
+                       .map(
+                         (r) => `
+                       <a class="activity-item" href="/reports/${esc(r.id)}">
+                         <span class="activity-dot sev-${esc(r.severity)}"></span>
+                         <span class="activity-body">
+                           <span class="activity-title">${esc(r.summary || r.categoryLabel)}</span>
+                           <span class="activity-meta">${esc(r.id)} · Ward ${r.wardNumber} · ${esc(timeAgo(r.createdAt))}</span>
+                         </span>
+                         <span class="badge badge-${esc(r.status)}">${esc(STATUS_LABELS[r.status] || r.status)}</span>
+                       </a>
+                     `,
+                       )
+                       .join('')}
+                   </div>`
+                : '<p class="small muted">No reports logged yet.</p>'
             }
           </div>
         </div>
@@ -233,6 +442,8 @@ export async function renderMunicipalView(root) {
     try {
       const data = await api(`/api/municipal/reports?${qs.toString()}`);
       totalEl.textContent = `${data.total} matching report${data.total === 1 ? '' : 's'}`;
+      const mapCountEl = document.getElementById('mun-map-count');
+      if (mapCountEl) mapCountEl.textContent = `${data.items.filter((r) => r.lat != null && r.lng != null).length} mapped`;
       if (munMap) {
         munMap.remove();
         munMap = null;
@@ -253,6 +464,7 @@ export async function renderMunicipalView(root) {
               <th>Severity</th>
               <th>Status</th>
               <th>Reported</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -270,6 +482,7 @@ export async function renderMunicipalView(root) {
                 <td><span class="badge sev-${esc(r.severity)}">${esc(SEVERITY_LABELS[r.severity])} (${r.priorityScore})</span></td>
                 <td><span class="badge badge-${esc(r.status)}">${esc(STATUS_LABELS[r.status])}</span></td>
                 <td class="small muted">${esc(timeAgo(r.createdAt))}</td>
+                <td><a class="btn btn-sm btn-outline" href="/reports/${esc(r.id)}">Open</a></td>
               </tr>
             `,
               )
@@ -288,6 +501,14 @@ export async function renderMunicipalView(root) {
       selectedMunId = Number(munSel.value);
       filterWard = '';
       filterDept = '';
+      loadOverview();
+      loadQueue();
+    });
+  }
+
+  const refreshBtn = document.getElementById('mun-refresh');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => {
       loadOverview();
       loadQueue();
     });

@@ -24,8 +24,11 @@ async function renderCurrentRoute() {
   const user = state.user;
   const isOfficial = user && (user.role === 'officer' || user.role === 'admin');
 
-  // Unauthenticated access: only landing ('/') and '/login' are public.
-  if (!user && path !== '/' && path !== '/login') {
+  const isPublicReport = path.startsWith('/reports/');
+  const isPublicPath = path === '/' || path === '/explore' || path === '/leaderboard' || isPublicReport;
+
+  // Unauthenticated access: landing, login, explore, leaderboard and report details are public.
+  if (!user && path !== '/' && path !== '/login' && !isPublicPath) {
     const next = encodeURIComponent(path + routeSearch());
     navigate(`/login?next=${next}`, { replace: true });
     return;
@@ -33,26 +36,13 @@ async function renderCurrentRoute() {
 
   // Post-login redirect logic for citizens
   if (user && user.role === 'citizen') {
-    const audioPerm = sessionStorage.getItem('aawaz-audio-permission');
-    const audioHandled = audioPerm === 'skipped' || audioPerm === 'granted';
-
-    if (path === '/login' || path === '/') {
-      if (!audioHandled) {
-        navigate('/audio-permission', { replace: true });
-        return;
-      }
-      if (!state.profile) {
+    if (!state.profile) {
+      if (path === '/login' || path === '/' || path === '/report/new' || path === '/profile') {
         navigate('/onboarding', { replace: true });
         return;
       }
-      if (path === '/login') {
-        navigate('/', { replace: true });
-        return;
-      }
-    }
-
-    if (!state.profile && path !== '/onboarding' && path !== '/profile' && path !== '/audio-permission') {
-      navigate('/onboarding', { replace: true });
+    } else if (path === '/login') {
+      navigate('/', { replace: true });
       return;
     }
   }
@@ -73,7 +63,7 @@ async function renderCurrentRoute() {
     return;
   }
 
-  const needsShell = Boolean(user);
+  const needsShell = Boolean(user) || (path !== '/' && path !== '/login');
   if (needsShell) {
     appRoot.innerHTML = renderShell('<div id="view-root"></div>');
     bindShellEvents();

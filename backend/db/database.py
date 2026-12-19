@@ -36,6 +36,9 @@ def get_db() -> sqlite3.Connection:
         user_cols = {row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
         if "password_hash" not in user_cols:
             conn.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+        if "username" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN username TEXT")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)")
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION};")
         _db = conn
         return _db

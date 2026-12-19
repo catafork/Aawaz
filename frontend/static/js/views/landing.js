@@ -96,7 +96,7 @@ export async function renderLandingView(root) {
       </section>
 
       <!-- How It Works -->
-      <section class="landing-section">
+      <section class="landing-section" id="how-it-works">
         <div class="section-header">
           <h2>How Aawaz Works</h2>
           <p>Simple, powerful, and designed for every citizen</p>
@@ -153,7 +153,7 @@ export async function renderLandingView(root) {
       </section>
 
       <!-- Features -->
-      <section class="landing-section landing-section-alt">
+      <section class="landing-section landing-section-alt" id="features">
         <div class="section-header">
           <h2>Built for Nepal</h2>
           <p>Every feature designed for our municipalities, wards, and citizens</p>
@@ -220,7 +220,7 @@ export async function renderLandingView(root) {
               </svg>
             </div>
             <h3>Municipal Dashboard</h3>
-            <p>Interactive map, ward analytics, department routing, AI summaries — simulated for demo.</p>
+            <p>Live incident map, ward analytics, department workload tracking and AI triage summaries.</p>
           </div>
         </div>
       </section>
@@ -231,6 +231,7 @@ export async function renderLandingView(root) {
           <h2>Ready to Make a Difference?</h2>
           <p>Join citizens improving their wards. Sign in with email or Google.</p>
           <div class="cta-actions">
+            <a href="/explore" class="btn btn-outline btn-lg" style="color: var(--bg-surface); border-color: rgba(255,255,255,0.35);">Explore Reports</a>
             <a href="/login" class="btn btn-primary btn-lg">Sign in</a>
           </div>
         </div>
@@ -249,25 +250,22 @@ export async function renderLandingView(root) {
             <p>Aawaz — Civic Intelligence Platform for Nepal</p>
           </div>
           <div class="footer-links">
+            <h4>Explore</h4>
+            <a href="/explore">Community Reports</a>
+            <a href="/leaderboard">Local Heroes</a>
+          </div>
+          <div class="footer-links">
+            <h4>Learn</h4>
+            <a href="#how-it-works">How Aawaz Works</a>
+            <a href="#features">Platform Features</a>
+          </div>
+          <div class="footer-links">
             <h4>Account</h4>
             <a href="/login">Sign in</a>
-            <a href="/login">Report Issue</a>
-            <a href="/login">Explore</a>
-            <a href="/login">Local Heroes</a>
-          </div>
-          <div class="footer-links">
-            <h4>Municipal</h4>
-            <a href="/login">Municipal Officers</a>
-            <a href="/login">Triage Queue</a>
-          </div>
-          <div class="footer-links">
-            <h4>Platform</h4>
-            <a href="/login">Offline-First PWA</a>
-            <a href="/login">Nepali Voice Pipeline</a>
           </div>
         </div>
         <div class="footer-bottom">
-          <p>Simulated municipal workflow · No government affiliation · Built for Nepal's 753 municipalities</p>
+          <p>Built for Nepal's 753 municipalities · Ward-level civic reporting</p>
         </div>
       </footer>
     </div>

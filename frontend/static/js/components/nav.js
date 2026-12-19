@@ -14,13 +14,17 @@ export function renderShell(contentHtml) {
 
   const navItems = user
     ? [
-        { href: '/', label: 'My Reports', match: (p) => p === '/' },
-        { href: '/report/new', label: 'Report Issue', match: (p) => p === '/report/new' },
-        { href: '/explore', label: 'Explore', match: (p) => p === '/explore' },
+        ...(isOfficial
+          ? [{ href: '/municipal', label: 'Dashboard', match: (p) => p === '/municipal' }]
+          : [{ href: '/', label: 'Dashboard', match: (p) => p === '/' }]),
+        ...(isOfficial ? [] : [{ href: '/report/new', label: 'Report Issue', match: (p) => p === '/report/new' }]),
+        { href: '/explore', label: 'Explore', match: (p) => p === '/explore' || p.startsWith('/reports/') },
         { href: '/leaderboard', label: 'Local Heroes', match: (p) => p === '/leaderboard' },
-        ...(isOfficial ? [{ href: '/municipal', label: 'Municipal Desk', match: (p) => p === '/municipal' }] : []),
       ]
-    : [];
+    : [
+        { href: '/explore', label: 'Explore Reports', match: (p) => p === '/explore' || p.startsWith('/reports/') },
+        { href: '/leaderboard', label: 'Local Heroes', match: (p) => p === '/leaderboard' },
+      ];
 
   return `
     <header class="topbar">
@@ -70,19 +74,19 @@ export function renderShell(contentHtml) {
       ${contentHtml}
     </main>
 
-    ${
-      user
-        ? `<nav class="mobile-nav" aria-label="Mobile navigation">
-            ${navItems
-              .map(
-                (item) =>
-                  `<a class="${item.match(path) ? 'active' : ''}" href="${item.href}">${esc(item.label)}</a>`,
-              )
-              .join('')}
-            <a class="${path === '/profile' ? 'active' : ''}" href="/profile">Profile</a>
-          </nav>`
-        : ''
-    }
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      ${navItems
+        .map(
+          (item) =>
+            `<a class="${item.match(path) ? 'active' : ''}" href="${item.href}">${esc(item.label)}</a>`,
+        )
+        .join('')}
+      ${
+        user
+          ? `<a class="${path === '/profile' ? 'active' : ''}" href="/profile">Profile</a>`
+          : `<a class="${path === '/login' ? 'active' : ''}" href="/login">Sign in</a>`
+      }
+    </nav>
   `;
 }
 

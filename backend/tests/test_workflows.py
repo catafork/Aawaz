@@ -92,13 +92,14 @@ def test_health_and_locations(client):
 def test_auth_and_profile(app, client):
     assert client.get("/api/auth/me").json()["user"] is None
     assert client.get("/api/reports/mine").status_code == 401
-    assert client.get("/api/reports/explore").status_code == 401
+    assert client.get("/api/reports/explore").status_code == 200
+    assert client.get("/api/leaderboard").status_code == 200
     assert client.get("/api/municipal/overview?municipalityId=5").status_code == 401
 
     providers = client.get("/api/auth/providers").json()
     assert providers["google"] is False
     assert providers["dev"] is True
-    assert len(providers["devAccounts"]) == 8
+    assert len(providers["devAccounts"]) == 9
 
     bad = client.post("/api/auth/dev-login", json={"email": "nobody@example.com"})
     assert bad.status_code == 404
@@ -348,17 +349,25 @@ def test_municipal_admin_password_login(app):
     from fastapi.testclient import TestClient
 
     c = TestClient(app)
-    bad = c.post("/api/auth/municipal-login", json={"username": "admin", "password": "wrong"})
+    bad = c.post("/api/auth/municipal-login", json={"username": "admin123", "password": "wrong"})
     assert bad.status_code == 401
     assert bad.json()["error"]["code"] == "invalid_credentials"
 
-    ok = c.post("/api/auth/municipal-login", json={"username": "admin", "password": "admin123"})
+    old = c.post("/api/auth/municipal-login", json={"username": "admin", "password": "admin123"})
+    assert old.status_code == 401
+
+    ok = c.post("/api/auth/municipal-login", json={"username": "admin123", "password": "admin"})
     assert ok.status_code == 200
     assert ok.json()["user"]["role"] == "admin"
 
     ov = c.get("/api/municipal/overview?municipalityId=5")
     assert ov.status_code == 200
     assert ov.json()["municipality"]["name"] == "Kathmandu"
+
+    # The unified login form accepts the same municipal credentials.
+    unified = TestClient(app).post("/api/auth/login", json={"email": "admin123", "password": "admin"})
+    assert unified.status_code == 200
+    assert unified.json()["user"]["role"] == "admin"
 
 
 def test_email_password_login(app):
@@ -378,3 +387,11 @@ def test_email_password_login(app):
     admin = TestClient(app).post("/api/auth/login", json={"email": "admin@aawaz.demo", "password": DEMO_PASSWORD})
     assert admin.status_code == 200
     assert admin.json()["user"]["role"] == "admin"
+
+    # Built-in test account signs in with its username (test / test123).
+    test_client = TestClient(app)
+    test_login = test_client.post("/api/auth/login", json={"email": "test", "password": "test123"})
+    assert test_login.status_code == 200
+    assert test_login.json()["user"]["role"] == "citizen"
+    assert test_login.json()["profile"]["publicDisplayName"] == "Test User"
+    assert test_client.get("/api/reports/mine").json()["items"]

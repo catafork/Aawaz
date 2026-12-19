@@ -13,6 +13,98 @@ import { state } from '../state.js';
 
 const OPEN_STATUSES = new Set(['submitted', 'under_review', 'in_progress']);
 
+const STATUS_COLORS = {
+  submitted: '#1d578a',
+  under_review: '#e08b1f',
+  in_progress: '#6d4fc2',
+  resolved: '#1f6e4a',
+  rejected: '#94a3ad',
+  duplicate: '#c4b69e',
+};
+
+function donutGradient(parts) {
+  const total = parts.reduce((sum, p) => sum + p.value, 0);
+  if (!total) return 'conic-gradient(#e5ded2 0 100%)';
+  let acc = 0;
+  const stops = parts
+    .filter((p) => p.value > 0)
+    .map((p) => {
+      const from = (acc / total) * 360;
+      acc += p.value;
+      const to = (acc / total) * 360;
+      return `${p.color} ${from.toFixed(1)}deg ${to.toFixed(1)}deg`;
+    });
+  return `conic-gradient(${stops.join(', ')})`;
+}
+
+function renderStatusDonut(parts, total) {
+  const sum = parts.reduce((acc, p) => acc + p.value, 0) || 1;
+  if (!total) {
+    return `<p class="small muted" style="margin:0;">Submit your first report to see your status breakdown here.</p>`;
+  }
+  return `
+    <div class="donut-wrap">
+      <div class="donut" style="background:${donutGradient(parts)};">
+        <div class="donut-hole">
+          <span class="donut-value">${total}</span>
+          <span class="donut-label">reports</span>
+        </div>
+      </div>
+      <div class="donut-legend">
+        ${parts
+          .filter((p) => p.value > 0)
+          .map(
+            (p) => `
+          <div class="legend-row">
+            <span class="legend-dot" style="background:${p.color};"></span>
+            <span class="legend-name">${esc(p.label)}</span>
+            <span class="legend-value">${p.value} <span class="muted">(${Math.round((p.value / sum) * 100)}%)</span></span>
+          </div>
+        `,
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderMonthlyActivity(reports) {
+  const months = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({
+      key: `${d.getFullYear()}-${d.getMonth()}`,
+      label: d.toLocaleDateString('en-GB', { month: 'short' }),
+      count: 0,
+    });
+  }
+  const byKey = new Map(months.map((m) => [m.key, m]));
+  for (const r of reports) {
+    const d = new Date(r.createdAt);
+    const bucket = byKey.get(`${d.getFullYear()}-${d.getMonth()}`);
+    if (bucket) bucket.count += 1;
+  }
+  const max = Math.max(1, ...months.map((m) => m.count));
+  return `
+    <div class="spark-bars" role="img" aria-label="Reports submitted per month over the last six months">
+      ${months
+        .map(
+          (m) => `
+        <div class="spark-col">
+          <span class="spark-count">${m.count}</span>
+          <div class="spark-track">
+            <div class="spark-bar" style="height:${m.count ? Math.max(8, Math.round((m.count / max) * 100)) : 3}%;"></div>
+          </div>
+          <span class="spark-label">${esc(m.label)}</span>
+        </div>
+      `,
+        )
+        .join('')}
+    </div>
+  `;
+}
+
 export async function renderDashboardView(root) {
   const p = state.profile;
   const displayName = p?.publicDisplayName || state.user?.email?.split('@')[0] || 'there';
@@ -23,7 +115,8 @@ export async function renderDashboardView(root) {
     <div class="dashboard-shell stack-lg">
       <section class="dash-hero">
         <div class="stack-sm" style="gap:6px;">
-          <span class="hero-eyebrow">Namaste, ${esc(displayName)}</span>
+          <span class="hero-eyebrow">Citizen dashboard</span>
+          <span class="hero-eyebrow" style="color:var(--vermilion);">Namaste, ${esc(displayName)}</span>
           <h1 class="dashboard-title" style="margin:0;">What civic issue needs fixing?</h1>
           <p class="muted small" style="margin:0;">
             ${p ? `Ward ${p.wardNumber}, ${esc(p.municipalityName)} · ${esc(p.districtName)}` : 'Complete your profile to report in your ward.'}
@@ -44,6 +137,29 @@ export async function renderDashboardView(root) {
           : ''
       }
 
+      <section class="dash-stats" aria-label="Your civic activity">
+        <div class="stat-card kpi-card">
+          <div class="stat-label">Open reports</div>
+          <div class="stat-value" id="stat-open">—</div>
+          <div class="small muted">Waiting for resolution</div>
+        </div>
+        <div class="stat-card kpi-card">
+          <div class="stat-label">Resolved</div>
+          <div class="stat-value" id="stat-resolved">—</div>
+          <div class="small muted">Fixed by your municipality</div>
+        </div>
+        <div class="stat-card kpi-card">
+          <div class="stat-label">Local Hero XP</div>
+          <div class="stat-value" id="stat-xp">—</div>
+          <div class="small muted" id="stat-xp-sub">This month</div>
+        </div>
+        <div class="stat-card kpi-card">
+          <div class="stat-label">Monthly rank</div>
+          <div class="stat-value" id="stat-rank">—</div>
+          <div class="small muted" id="stat-rank-sub">Local Heroes leaderboard</div>
+        </div>
+      </section>
+
       <section class="stack-sm">
         <div class="row-between">
           <h2 class="section-title" style="margin:0;">Report in one tap</h2>
@@ -63,23 +179,49 @@ export async function renderDashboardView(root) {
         </div>
       </section>
 
-      <section class="dash-stats" aria-label="Your civic activity">
-        <div class="stat-card">
-          <div class="stat-label">Open reports</div>
-          <div class="stat-value" id="stat-open">—</div>
-          <div class="small muted">Waiting for resolution</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Resolved</div>
-          <div class="stat-value" id="stat-resolved">—</div>
-          <div class="small muted">Fixed by your municipality</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Local Hero XP</div>
-          <div class="stat-value" id="stat-xp">—</div>
-          <div class="small muted" id="stat-xp-sub">This month</div>
-        </div>
-      </section>
+      <div class="chart-grid">
+        <section class="card card-compact stack-sm">
+          <div class="row-between">
+            <h3 style="margin:0;">Your report status</h3>
+            <span class="small muted">All time</span>
+          </div>
+          <div id="my-status-chart">
+            <p class="small muted" style="margin:0;">Loading…</p>
+          </div>
+        </section>
+
+        <section class="card card-compact stack-sm">
+          <div class="row-between">
+            <h3 style="margin:0;">Community pulse</h3>
+            <span class="small muted" id="pulse-scope">Loading…</span>
+          </div>
+          <div id="community-pulse">
+            <p class="small muted" style="margin:0;">Loading…</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="chart-grid">
+        <section class="card card-compact stack-sm">
+          <div class="row-between">
+            <h3 style="margin:0;">Reporting activity</h3>
+            <span class="small muted">Last 6 months</span>
+          </div>
+          <div id="my-activity-chart">
+            <p class="small muted" style="margin:0;">Loading…</p>
+          </div>
+        </section>
+
+        <section class="card card-compact stack-sm">
+          <div class="row-between">
+            <h3 style="margin:0;">Top categories in your community</h3>
+            <span class="small muted" id="community-cat-scope"></span>
+          </div>
+          <div id="community-category-chart">
+            <p class="small muted" style="margin:0;">Loading…</p>
+          </div>
+        </section>
+      </div>
 
       ${
         activeQueue.length > 0
@@ -174,6 +316,14 @@ export async function renderDashboardView(root) {
   const statResolved = document.getElementById('stat-resolved');
   const statXp = document.getElementById('stat-xp');
   const statXpSub = document.getElementById('stat-xp-sub');
+  const statRank = document.getElementById('stat-rank');
+  const statRankSub = document.getElementById('stat-rank-sub');
+  const statusChartEl = document.getElementById('my-status-chart');
+  const activityChartEl = document.getElementById('my-activity-chart');
+  const pulseEl = document.getElementById('community-pulse');
+  const pulseScopeEl = document.getElementById('pulse-scope');
+  const communityCatEl = document.getElementById('community-category-chart');
+  const communityCatScopeEl = document.getElementById('community-cat-scope');
   let myReports = [];
   let currentFilter = 'all';
 
@@ -214,10 +364,22 @@ export async function renderDashboardView(root) {
       const resolvedCount = myReports.filter((r) => r.status === 'resolved').length;
       statOpen.textContent = String(openCount);
       statResolved.textContent = String(resolvedCount);
+
+      const counts = {};
+      for (const r of myReports) counts[r.status] = (counts[r.status] || 0) + 1;
+      const parts = Object.keys(counts).map((status) => ({
+        label: STATUS_LABELS[status] || status,
+        value: counts[status],
+        color: STATUS_COLORS[status] || '#94a3ad',
+      }));
+      statusChartEl.innerHTML = renderStatusDonut(parts, myReports.length);
+      activityChartEl.innerHTML = renderMonthlyActivity(myReports);
       renderMine();
     })
     .catch((err) => {
       listEl.innerHTML = `<div class="banner banner-error">${esc(errorMessage(err))}</div>`;
+      statusChartEl.innerHTML = `<div class="banner banner-error">${esc(errorMessage(err))}</div>`;
+      activityChartEl.innerHTML = '';
     });
 
   const xpPromise = api('/api/me/xp')
@@ -225,22 +387,97 @@ export async function renderDashboardView(root) {
       const xp = data.xp;
       statXp.textContent = String(xp.totalXp);
       statXpSub.textContent = `${xp.monthLabel} · +${xp.monthXp} this month`;
+      statRank.textContent = xp.monthlyRank ? `#${xp.monthlyRank}` : '—';
+      statRankSub.textContent = xp.monthlyRank ? `${xp.monthLabel} Local Heroes` : 'No ranked XP yet this month';
     })
     .catch(() => {
       statXp.textContent = '—';
       statXpSub.textContent = 'Ledger unavailable';
+      statRank.textContent = '—';
+      statRankSub.textContent = 'Ledger unavailable';
     });
 
-  // Nearby issues (map + compact list)
+  // Community reports (used for nearby list, map and community charts)
   const nearbyList = document.getElementById('nearby-list');
   const nearbyPromise = (async () => {
-    const qs = new URLSearchParams({ status: 'all', limit: '6', offset: '0' });
+    const qs = new URLSearchParams({ status: 'all', limit: '50', offset: '0' });
     if (p?.municipalityId) qs.set('municipalityId', String(p.municipalityId));
     else qs.set('municipalityId', 'all');
 
     try {
       const data = await api(`/api/reports/explore?${qs.toString()}`);
       const items = data.items || [];
+      const scopeLabel = p?.municipalityName || (data.municipalityId ? 'Selected municipality' : 'All Nepal');
+      pulseScopeEl.textContent = `${data.total} reports · ${scopeLabel}`;
+      communityCatScopeEl.textContent = scopeLabel;
+
+      // Community pulse: open vs resolved vs other decided
+      const allForStatus = items;
+      let openCount = 0;
+      let resolvedCount = 0;
+      let otherCount = 0;
+      const catCounts = {};
+      for (const r of allForStatus) {
+        if (OPEN_STATUSES.has(r.status)) openCount += 1;
+        else if (r.status === 'resolved') resolvedCount += 1;
+        else otherCount += 1;
+        catCounts[r.category] = (catCounts[r.category] || 0) + 1;
+      }
+      const pulseTotal = allForStatus.length;
+      const pct = (n) => (pulseTotal ? Math.round((n / pulseTotal) * 100) : 0);
+      pulseEl.innerHTML = pulseTotal
+        ? `
+          <div class="split-bar" aria-label="Community report status split">
+            <div class="split-seg" style="width:${pct(openCount)}%; background:#e08b1f;" title="Open: ${openCount}"></div>
+            <div class="split-seg" style="width:${pct(resolvedCount)}%; background:#1f6e4a;" title="Resolved: ${resolvedCount}"></div>
+            <div class="split-seg" style="width:${pct(otherCount)}%; background:#94a3ad;" title="Other: ${otherCount}"></div>
+          </div>
+          <div class="pulse-stats">
+            <div class="pulse-stat">
+              <span class="pulse-dot" style="background:#e08b1f;"></span>
+              <span class="pulse-num">${openCount}</span>
+              <span class="small muted">Open</span>
+            </div>
+            <div class="pulse-stat">
+              <span class="pulse-dot" style="background:#1f6e4a;"></span>
+              <span class="pulse-num">${resolvedCount}</span>
+              <span class="small muted">Resolved</span>
+            </div>
+            <div class="pulse-stat">
+              <span class="pulse-dot" style="background:#94a3ad;"></span>
+              <span class="pulse-num">${otherCount}</span>
+              <span class="small muted">Other</span>
+            </div>
+          </div>
+          <p class="small muted" style="margin:0;">Based on the latest ${pulseTotal} visible report${pulseTotal === 1 ? '' : 's'} in ${esc(scopeLabel)}.</p>
+        `
+        : `<p class="small muted" style="margin:0;">No community reports here yet.</p>`;
+
+      // Community top categories
+      const topCats = Object.entries(catCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5);
+      const maxCat = topCats.length ? topCats[0][1] : 1;
+      communityCatEl.innerHTML = topCats.length
+        ? topCats
+            .map(([key, count]) => {
+              const meta = CATEGORY_META[key] || { icon: '📋', label: key };
+              const width = Math.max(4, Math.round((count / maxCat) * 100));
+              return `
+                <div class="chart-row">
+                  <div class="chart-row-head">
+                    <span class="chart-row-label">${meta.icon} ${esc(meta.label)}</span>
+                    <span class="chart-row-value">${count}</span>
+                  </div>
+                  <div class="chart-track">
+                    <div class="chart-fill" style="width:${width}%; background:#1d578a;"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')
+        : `<p class="small muted" style="margin:0;">Category insights will appear as reports arrive.</p>`;
+
       createReportsMap('dash-map', items, { esc });
 
       if (!items.length) {
@@ -267,6 +504,8 @@ export async function renderDashboardView(root) {
         .join('');
     } catch (err) {
       nearbyList.innerHTML = `<div class="banner banner-error">${esc(errorMessage(err))}</div>`;
+      pulseEl.innerHTML = `<p class="small muted" style="margin:0;">Community insights are unavailable right now.</p>`;
+      communityCatEl.innerHTML = '';
     }
   })();
 

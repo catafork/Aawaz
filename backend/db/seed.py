@@ -22,11 +22,14 @@ from backend.domain.constants import (
 )
 from backend.lib.ids import generate_report_id
 from backend.lib.time_utils import now_iso, to_iso_z
-from backend.services.auth import hash_password
+from backend.services.auth import hash_password, verify_password
 from backend.services.rules import classify_with_rules
 from .database import close_db, get_db, with_transaction
 
 DEMO_PASSWORD = "aawaz123"
+TEST_USERNAME = "test"
+TEST_PASSWORD = "test123"
+TEST_EMAIL = "test@aawaz.demo"
 
 _admin_data_cache: dict[str, Any] | None = None
 
@@ -44,7 +47,7 @@ def ward_id_for(municipality_id: int, ward_number: int) -> int:
 
 
 def ensure_base_data() -> dict[str, bool]:
-    """Seed the administrative hierarchy and simulated departments. Idempotent."""
+    """Seed the administrative hierarchy and default departments. Idempotent."""
     db = get_db()
     existing = db.execute("SELECT COUNT(*) AS c FROM provinces").fetchone()["c"]
     if existing > 0:
@@ -85,6 +88,7 @@ def ensure_base_data() -> dict[str, bool]:
 DEMO_USERS = [
     {"key": "admin", "email": "admin@aawaz.demo", "role": "admin", "fullName": "Platform Administrator", "publicName": "Platform Admin", "wardNumber": 1},
     {"key": "officer", "email": "officer@aawaz.demo", "role": "officer", "fullName": "Kabita Adhikari", "publicName": "Ward Officer", "wardNumber": 1},
+    {"key": "test", "email": TEST_EMAIL, "username": TEST_USERNAME, "password": TEST_PASSWORD, "role": "citizen", "fullName": "Test Citizen", "publicName": "Test User", "wardNumber": 16},
     {"key": "aarav", "email": "citizen@aawaz.demo", "role": "citizen", "fullName": "Aarav Shrestha", "publicName": "Aarav S.", "wardNumber": 16},
     {"key": "sita", "email": "sita@aawaz.demo", "role": "citizen", "fullName": "Sita Gurung", "publicName": "Sita G.", "wardNumber": 10},
     {"key": "bikash", "email": "bikash@aawaz.demo", "role": "citizen", "fullName": "Bikash Tamang", "publicName": "Bikash T.", "wardNumber": 32},
@@ -96,10 +100,15 @@ DEMO_USERS = [
 DEMO_ACCOUNTS = [
     {
         "email": u["email"],
+        "username": u.get("username"),
         "name": u["fullName"],
         "publicName": u["publicName"],
         "role": u["role"],
-        "label": "Citizen" if u["role"] == "citizen" else ("Municipal officer (Kathmandu)" if u["role"] == "officer" else "Platform admin"),
+        "label": (
+            "Test citizen account" if u.get("username") == TEST_USERNAME
+            else "Citizen" if u["role"] == "citizen"
+            else ("Municipal officer (Kathmandu)" if u["role"] == "officer" else "Platform admin")
+        ),
     }
     for u in DEMO_USERS
 ]
@@ -188,11 +197,234 @@ DEMO_REPORTS = [
         "status": "submitted",
         "verifications": [],
     },
+    {
+        "reporter": "test",
+        "description": "A deep pothole has formed near Shankhamul road in New Baneshwor. Bikes slow down suddenly and water collects in it after every rain.",
+        "hint": "road_damage",
+        "wardNumber": 16,
+        "lat": 27.7085,
+        "lng": 85.3425,
+        "locationLabel": "New Baneshwor, Shankhamul road",
+        "hoursAgo": 120,
+        "status": "resolved",
+        "resolutionNote": "Pothole filled and road levelled by the ward roads crew.",
+        "verifications": [
+            {"user": "nisha", "action": "confirm", "hoursAgo": 100},
+            {"user": "aarav", "action": "resolved", "hoursAgo": 40, "note": "Road is smooth now."},
+        ],
+    },
+    {
+        "reporter": "test",
+        "description": "Garbage has been piling up in lane 4 of New Baneshwor height for four days and stray dogs are tearing the bags open at night.",
+        "hint": "waste",
+        "wardNumber": 16,
+        "lat": 27.7092,
+        "lng": 85.3402,
+        "locationLabel": "New Baneshwor height, lane 4",
+        "hoursAgo": 30,
+        "status": "in_progress",
+        "verifications": [{"user": "sita", "action": "confirm", "hoursAgo": 20}],
+    },
+    {
+        "reporter": "sita",
+        "description": "The drinking water tap at Gongabu bus park has been leaking continuously for a week and the surrounding pavement is flooded.",
+        "hint": "water_supply",
+        "wardNumber": 4,
+        "lat": 27.7355,
+        "lng": 85.3125,
+        "locationLabel": "Gongabu bus park",
+        "hoursAgo": 90,
+        "status": "in_progress",
+        "verifications": [{"user": "ramesh", "action": "confirm", "hoursAgo": 60}],
+    },
+    {
+        "reporter": "bikash",
+        "description": "The street light near the Boudha stupa north gate has been off all week and the walkway is very dark in the evening.",
+        "hint": "street_lighting",
+        "wardNumber": 11,
+        "lat": 27.7195,
+        "lng": 85.362,
+        "locationLabel": "Boudha stupa north gate",
+        "hoursAgo": 150,
+        "status": "resolved",
+        "resolutionNote": "Broken lamp replaced and timer reset.",
+        "verifications": [
+            {"user": "nisha", "action": "confirm", "hoursAgo": 120},
+            {"user": "puja", "action": "resolved", "hoursAgo": 70, "note": "Lights are working again."},
+        ],
+    },
+    {
+        "reporter": "nisha",
+        "description": "The roadside drain at Swayambhu ring road is blocked with silt and plastic bottles. Rainwater is overflowing onto the footpath.",
+        "hint": "drainage",
+        "wardNumber": 19,
+        "lat": 27.7145,
+        "lng": 85.2905,
+        "locationLabel": "Swayambhu ring road",
+        "hoursAgo": 38,
+        "status": "under_review",
+        "verifications": [{"user": "sita", "action": "confirm", "hoursAgo": 20}],
+    },
+    {
+        "reporter": "ramesh",
+        "description": "Several large potholes on the Gongabu Samakhusi road are forcing buses and motorcycles into oncoming traffic.",
+        "hint": "road_damage",
+        "wardNumber": 24,
+        "lat": 27.733,
+        "lng": 85.316,
+        "locationLabel": "Gongabu-Samakhusi road",
+        "hoursAgo": 10,
+        "status": "submitted",
+        "verifications": [],
+    },
+    {
+        "reporter": "puja",
+        "description": "Waste from the Balaju industrial area is being dumped on the open ground beside the road and is burning in the evening.",
+        "hint": "waste",
+        "wardNumber": 26,
+        "lat": 27.729,
+        "lng": 85.302,
+        "locationLabel": "Balaju industrial area",
+        "hoursAgo": 220,
+        "status": "rejected",
+        "verifications": [],
+    },
+    {
+        "reporter": "aarav",
+        "description": "The bus stop shelter at Machhapokhari has a broken roof and two missing benches. Commuters stand in the sun and rain every morning.",
+        "hint": "public_infrastructure",
+        "wardNumber": 28,
+        "lat": 27.736,
+        "lng": 85.303,
+        "locationLabel": "Machhapokhari bus stop",
+        "hoursAgo": 64,
+        "status": "in_progress",
+        "verifications": [
+            {"user": "test", "action": "confirm", "hoursAgo": 30},
+            {"user": "nisha", "action": "confirm", "hoursAgo": 12},
+        ],
+    },
+    {
+        "reporter": "sita",
+        "description": "The railing on the Shankhamul bridge approach is damaged and there are no warning signs at night. It is a serious road safety risk.",
+        "hint": "road_safety",
+        "wardNumber": 16,
+        "lat": 27.705,
+        "lng": 85.345,
+        "locationLabel": "Shankhamul bridge approach",
+        "hoursAgo": 80,
+        "status": "resolved",
+        "resolutionNote": "Warning barriers and reflective markers installed.",
+        "verifications": [{"user": "aarav", "action": "confirm", "hoursAgo": 60}],
+    },
+    {
+        "reporter": "bikash",
+        "description": "Two street lights at New Baneshwor chowk are not working, leaving the pedestrian crossing dark after sunset.",
+        "hint": "street_lighting",
+        "wardNumber": 16,
+        "lat": 27.712,
+        "lng": 85.344,
+        "locationLabel": "New Baneshwor chowk",
+        "hoursAgo": 18,
+        "status": "submitted",
+        "verifications": [],
+    },
+    {
+        "reporter": "nisha",
+        "description": "The garbage collection point at Gongabu market has not been cleared for ten days and waste is spreading across the street.",
+        "hint": "waste",
+        "wardNumber": 4,
+        "lat": 27.737,
+        "lng": 85.311,
+        "locationLabel": "Gongabu market",
+        "hoursAgo": 320,
+        "status": "resolved",
+        "resolutionNote": "Market waste cleared and an extra collection bin placed.",
+        "verifications": [{"user": "ramesh", "action": "confirm", "hoursAgo": 300}],
+    },
+    {
+        "reporter": "test",
+        "description": "The drain outside Ward 16 community hall is overflowing and dirty water is spreading across the entrance where children play.",
+        "hint": "drainage",
+        "wardNumber": 16,
+        "lat": 27.7075,
+        "lng": 85.339,
+        "locationLabel": "Ward 16 community hall",
+        "hoursAgo": 14,
+        "status": "submitted",
+        "verifications": [],
+    },
+    {
+        "reporter": "aarav",
+        "description": "A leaking water pipeline joint near the Chabahil campus is wasting drinking water and flooding the side lane.",
+        "hint": "water_supply",
+        "wardNumber": 7,
+        "lat": 27.7165,
+        "lng": 85.347,
+        "locationLabel": "Chabahil, near campus",
+        "hoursAgo": 520,
+        "status": "resolved",
+        "resolutionNote": "Leaking pipeline joint sealed.",
+        "verifications": [{"user": "puja", "action": "confirm", "hoursAgo": 480}],
+    },
+    {
+        "reporter": "puja",
+        "description": "The road surface at Baneshwor height has cracked and sunk in several places, making the lane uneven for small vehicles.",
+        "hint": "road_damage",
+        "wardNumber": 10,
+        "lat": 27.688,
+        "lng": 85.333,
+        "locationLabel": "Baneshwor height",
+        "hoursAgo": 700,
+        "status": "resolved",
+        "resolutionNote": "Road resurfaced by the infrastructure team.",
+        "verifications": [{"user": "nisha", "action": "confirm", "hoursAgo": 650}],
+    },
 ]
 
 
+def _ensure_test_account() -> int:
+    """Create or repair the built-in test citizen account (test / test123)."""
+    db = get_db()
+    now = now_iso()
+    changed = 0
+    row = db.execute(
+        "SELECT id, password_hash, username FROM users WHERE email = ? OR username = ?",
+        (TEST_EMAIL, TEST_USERNAME),
+    ).fetchone()
+    if row:
+        uid = int(row["id"])
+        if not verify_password(TEST_PASSWORD, row["password_hash"]):
+            db.execute(
+                "UPDATE users SET password_hash = ?, username = ?, email_verified = 1 WHERE id = ?",
+                (hash_password(TEST_PASSWORD), TEST_USERNAME, uid),
+            )
+            changed = 1
+        elif row["username"] != TEST_USERNAME:
+            db.execute("UPDATE users SET username = ? WHERE id = ?", (TEST_USERNAME, uid))
+            changed = 1
+    else:
+        cur = db.execute(
+            "INSERT INTO users (email, username, email_verified, password_hash, role, municipality_id, created_at, last_login_at) VALUES (?, ?, 1, ?, 'citizen', NULL, ?, ?)",
+            (TEST_EMAIL, TEST_USERNAME, hash_password(TEST_PASSWORD), now, now),
+        )
+        uid = int(cur.lastrowid)
+        changed = 1
+
+    has_profile = db.execute("SELECT 1 FROM citizen_profiles WHERE user_id = ?", (uid,)).fetchone()
+    if not has_profile:
+        municipality_id = _find_kathmandu_municipality_id()
+        db.execute(
+            """INSERT INTO citizen_profiles (user_id, full_name, public_display_name, phone, province_id, district_id, municipality_id, ward_id, created_at, updated_at)
+               SELECT ?, 'Test Citizen', 'Test User', NULL, m.province_id, m.district_id, m.id, ?, ?, ? FROM municipalities m WHERE m.id = ?""",
+            (uid, ward_id_for(municipality_id, 16), now, now, municipality_id),
+        )
+        changed = 1
+    return changed
+
+
 def ensure_demo_passwords() -> int:
-    """Backfill passwords for seeded demo accounts that predate email/password login."""
+    """Backfill passwords for seeded accounts and repair the built-in test login."""
     db = get_db()
     updated = 0
     for u in DEMO_USERS:
@@ -201,6 +433,7 @@ def ensure_demo_passwords() -> int:
             (hash_password(DEMO_PASSWORD), u["email"]),
         )
         updated += cur.rowcount
+    updated += _ensure_test_account()
     return updated
 
 
@@ -237,8 +470,16 @@ def seed_demo_data() -> dict[str, Any]:
                 user_ids[u["key"]] = int(found["id"])
                 continue
             cur = conn.execute(
-                "INSERT INTO users (email, email_verified, password_hash, role, municipality_id, created_at, last_login_at) VALUES (?, 1, ?, ?, ?, ?, ?)",
-                (u["email"], hash_password(DEMO_PASSWORD), u["role"], None if u["role"] == "citizen" else municipality_id, now, now),
+                "INSERT INTO users (email, username, email_verified, password_hash, role, municipality_id, created_at, last_login_at) VALUES (?, ?, 1, ?, ?, ?, ?, ?)",
+                (
+                    u["email"],
+                    u.get("username"),
+                    hash_password(u.get("password", DEMO_PASSWORD)),
+                    u["role"],
+                    None if u["role"] == "citizen" else municipality_id,
+                    now,
+                    now,
+                ),
             )
             uid = int(cur.lastrowid)
             user_ids[u["key"]] = uid

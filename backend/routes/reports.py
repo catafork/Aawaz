@@ -13,7 +13,7 @@ from backend.config import config
 from backend.domain.constants import CATEGORY_KEYS, VERIFICATION_ACTIONS, is_category_key
 from backend.lib.errors import AppError, bad_request, forbidden, not_found, too_many
 from backend.lib.validation import empty_to_none, int_param, int_query
-from backend.middleware.auth import require_auth, require_profile
+from backend.middleware.auth import get_optional_user, require_auth, require_profile
 from backend.middleware.rate_limit import limit_with, report_create_limiter, verification_limiter
 from backend.services.pipeline import trigger_refinement
 from backend.services.profile import get_profile
@@ -173,14 +173,14 @@ def explore_reports(
     q: str | None = None,
     limit: str | None = None,
     offset: str | None = None,
-    user: dict[str, Any] = Depends(require_auth),
+    user: dict[str, Any] | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     if municipalityId == "all":
         mun_id: int | None = None
     elif municipalityId is not None and municipalityId != "":
         mun_id = int_param(municipalityId, "municipalityId")
     else:
-        prof = get_profile(user["id"])
+        prof = get_profile(user["id"]) if user else None
         mun_id = prof["municipalityId"] if prof else None
 
     cat: str | None = None
@@ -208,11 +208,11 @@ def explore_reports(
 
 
 @router.get("/{report_id}")
-def report_detail(report_id: str, user: dict[str, Any] = Depends(require_auth)) -> dict[str, Any]:
+def report_detail(report_id: str, user: dict[str, Any] | None = Depends(get_optional_user)) -> dict[str, Any]:
     row = get_report_row(report_id)
     if not row:
         raise not_found("Report not found.")
-    if user["role"] == "officer" and user.get("municipalityId") != row["municipality_id"]:
+    if user and user["role"] == "officer" and user.get("municipalityId") != row["municipality_id"]:
         raise forbidden("This report belongs to another municipality.")
     return {"report": get_report_detail(row["id"], user)}
 

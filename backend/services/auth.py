@@ -22,9 +22,11 @@ OAUTH_STATE_COOKIE = "aawaz_oauth_state"
 
 
 def _to_auth_user(row: Any) -> dict[str, Any]:
+    keys = row.keys() if hasattr(row, "keys") else ()
     return {
         "id": row["id"],
         "email": row["email"],
+        "username": row["username"] if "username" in keys else None,
         "role": row["role"],
         "municipalityId": row["municipality_id"],
         "avatarUrl": row["avatar_url"],
@@ -51,7 +53,7 @@ def get_user_by_session_token(token: str) -> dict[str, Any] | None:
         return None
     token_hash = sha256(token)
     row = get_db().execute(
-        """SELECT u.id, u.google_sub, u.email, u.email_verified, u.role, u.municipality_id, u.avatar_url, u.created_at
+        """SELECT u.id, u.google_sub, u.email, u.username, u.email_verified, u.role, u.municipality_id, u.avatar_url, u.created_at
            FROM sessions s JOIN users u ON u.id = s.user_id
            WHERE s.token_hash = ? AND s.expires_at > ?""",
         (token_hash, now_iso()),
@@ -191,6 +193,7 @@ def upsert_google_user(info: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": int(cur.lastrowid),
         "email": info["email"],
+        "username": None,
         "role": "citizen",
         "municipalityId": None,
         "avatarUrl": avatar,
@@ -227,8 +230,15 @@ def verify_password(password: str, stored: str | None) -> bool:
         return False
 
 
-def authenticate_password(email: str, password: str) -> dict[str, Any] | None:
-    row = get_db().execute("SELECT * FROM users WHERE email = ?", (email.strip().lower(),)).fetchone()
+def authenticate_password(identifier: str, password: str) -> dict[str, Any] | None:
+    """Sign in with either an email address or a username."""
+    cleaned = identifier.strip().lower()
+    if not cleaned:
+        return None
+    row = get_db().execute(
+        "SELECT * FROM users WHERE lower(email) = ? OR lower(username) = ? LIMIT 1",
+        (cleaned, cleaned),
+    ).fetchone()
     if not row or not verify_password(password, row["password_hash"]):
         return None
     return _to_auth_user(row)

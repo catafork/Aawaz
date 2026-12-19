@@ -136,8 +136,8 @@ def load_config() -> AppConfig:
         session_ttl_days=int(os.getenv("SESSION_TTL_DAYS", "30")),
         dev_auth=_bool(os.getenv("DEV_AUTH"), False if is_prod else True),
         municipal_admin=MunicipalAdminConfig(
-            username=os.getenv("MUNICIPAL_ADMIN_USER", "admin"),
-            password=os.getenv("MUNICIPAL_ADMIN_PASS", "admin123"),
+            username=os.getenv("MUNICIPAL_ADMIN_USER", "admin123"),
+            password=os.getenv("MUNICIPAL_ADMIN_PASS", "admin"),
         ),
         google=GoogleConfig(
             client_id=os.getenv("GOOGLE_CLIENT_ID", ""),

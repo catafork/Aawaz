@@ -13,7 +13,6 @@ export function renderReportCard(r) {
           <span class="report-id">${esc(r.id)}</span>
           <span class="badge badge-${esc(r.status)}">${esc(STATUS_LABELS[r.status] || r.status)}</span>
           <span class="badge sev-${esc(r.severity)}">${esc(SEVERITY_LABELS[r.severity] || r.severity)} (${r.priorityScore})</span>
-          ${r.isDemo ? `<span class="badge badge-demo">Demo</span>` : ''}
         </div>
         <span class="small muted">${esc(timeAgo(r.createdAt))}</span>
       </div>

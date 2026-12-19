@@ -83,15 +83,15 @@ export async function renderLoginView(root) {
 
           <div class="login-heading">
             <h2>Sign in to your account</h2>
-            <p class="muted small">One account for citizens and municipal officers.</p>
+            <p class="muted small">Citizens sign in with a username or email. Municipal officers use their municipal username.</p>
           </div>
 
           ${errParam ? `<div class="banner banner-error" role="alert">${esc(errLabels[errParam] || 'Could not sign in. Please try again.')}</div>` : ''}
 
           <form id="login-form" class="login-form" novalidate>
             <div class="field">
-              <label for="login-email">Email address</label>
-              <input id="login-email" name="email" type="email" class="input" autocomplete="email" autocapitalize="none" spellcheck="false" required placeholder="you@example.com" />
+              <label for="login-email">Username or email</label>
+              <input id="login-email" name="identifier" type="text" class="input" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="Enter your username or email" />
             </div>
             <div class="field">
               <label for="login-password">Password</label>
@@ -123,7 +123,6 @@ export async function renderLoginView(root) {
 
           <footer class="login-footer">
             <p class="muted small text-center">By continuing, you agree to our <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>.</p>
-            <p class="muted small text-center">Simulated municipal workflow · No government affiliation</p>
           </footer>
         </div>
       </main>
@@ -157,7 +156,7 @@ export async function renderLoginView(root) {
     const email = emailInput.value.trim();
     const password = passwordInput.value;
     if (!email || !password) {
-      showError('Enter your email and password.');
+      showError('Enter your username/email and password.');
       return;
     }
     submitBtn.disabled = true;
@@ -167,6 +166,8 @@ export async function renderLoginView(root) {
       showToast('Signed in.', 'ok');
       if (state.user?.role === 'officer' || state.user?.role === 'admin') {
         navigate('/municipal');
+      } else if (!state.profile) {
+        navigate('/onboarding');
       } else {
         navigate(next === '/login' ? '/' : next);
       }

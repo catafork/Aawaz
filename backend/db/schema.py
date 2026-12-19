@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   google_sub TEXT UNIQUE,
   email TEXT NOT NULL UNIQUE,
+  username TEXT UNIQUE,
   email_verified INTEGER NOT NULL DEFAULT 0,
   password_hash TEXT,
   role TEXT NOT NULL DEFAULT 'citizen' CHECK (role IN ('citizen','officer','admin')),

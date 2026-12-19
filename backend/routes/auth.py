@@ -61,6 +61,7 @@ def _public_user(user: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": user["id"],
         "email": user["email"],
+        "username": user.get("username"),
         "role": user["role"],
         "avatarUrl": user["avatarUrl"],
         "createdAt": user["createdAt"],
@@ -173,18 +174,30 @@ class LoginBody(BaseModel):
 
     @field_validator("email")
     @classmethod
-    def _clean_email(cls, v: str) -> str:
+    def _clean_identifier(cls, v: str) -> str:
         cleaned = v.strip().lower()
-        if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
-            raise ValueError("Enter a valid email address.")
+        if not cleaned:
+            raise ValueError("Enter your username or email address.")
         return cleaned
+
+
+def _municipal_credentials_valid(username: str, password: str) -> bool:
+    import hmac
+
+    expected_user = config.municipal_admin.username
+    expected_pass = config.municipal_admin.password
+    valid_user = hmac.compare_digest(username.strip().lower(), expected_user.strip().lower())
+    valid_pass = hmac.compare_digest(password, expected_pass)
+    return valid_user and valid_pass
 
 
 @router.post("/login", dependencies=[Depends(limit_with(auth_limiter))])
 def password_login(body: LoginBody, response: Response) -> dict[str, Any]:
     user = authenticate_password(body.email, body.password)
+    if not user and _municipal_credentials_valid(body.email, body.password):
+        user = _ensure_municipal_admin_user()
     if not user:
-        raise AppError(401, "invalid_credentials", "Invalid email or password.")
+        raise AppError(401, "invalid_credentials", "Invalid username/email or password.")
     session = create_session(user["id"])
     _set_session_cookie(response, session["token"], session["expiresAt"])
     return {"user": _public_user(user), "profile": get_profile(user["id"])}
@@ -217,6 +230,7 @@ def _ensure_municipal_admin_user() -> dict[str, Any]:
     return {
         "id": uid,
         "email": email,
+        "username": None,
         "role": "admin",
         "municipalityId": mun_id,
         "avatarUrl": None,
@@ -226,17 +240,7 @@ def _ensure_municipal_admin_user() -> dict[str, Any]:
 
 @router.post("/municipal-login", dependencies=[Depends(limit_with(auth_limiter))])
 def municipal_login(body: MunicipalLoginBody, response: Response) -> dict[str, Any]:
-    import hmac
-
-    uname = body.username.strip()
-    pwd = body.password
-    expected_user = config.municipal_admin.username
-    expected_pass = config.municipal_admin.password
-    valid_user = hmac.compare_digest(uname, expected_user)
-    valid_pass = hmac.compare_digest(pwd, expected_pass) or (
-        expected_pass == "admin123" and hmac.compare_digest(pwd, "admin 123")
-    )
-    if not (valid_user and valid_pass):
+    if not _municipal_credentials_valid(body.username, body.password):
         raise AppError(401, "invalid_credentials", "Invalid municipal username or password.")
 
     user = _ensure_municipal_admin_user()

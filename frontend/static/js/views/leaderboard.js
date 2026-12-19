@@ -1,5 +1,6 @@
 import { api, errorMessage } from '../api.js';
 import { esc, timeAgo } from '../constants.js';
+import { state } from '../state.js';
 
 export async function renderLeaderboardView(root) {
   root.innerHTML = `
@@ -28,55 +29,71 @@ export async function renderLeaderboardView(root) {
   `;
 
   try {
-    const [board, xpRes] = await Promise.all([api('/api/leaderboard'), api('/api/me/xp')]);
-    const xp = xpRes.xp;
-    const pct = Math.min(100, Math.round((xp.todayXp / xp.dailyCap) * 100));
+    const [board, xpRes] = await Promise.all([
+      api('/api/leaderboard'),
+      state.user ? api('/api/me/xp') : Promise.resolve(null),
+    ]);
 
-    document.getElementById('xp-summary-box').innerHTML = `
-      <div class="stack-md">
-        <div class="grid-4">
-          <div class="stat-card">
-            <div class="stat-label">Total XP</div>
-            <div class="stat-value">${xp.totalXp}</div>
+    if (xpRes) {
+      const xp = xpRes.xp;
+      const pct = Math.min(100, Math.round((xp.todayXp / xp.dailyCap) * 100));
+
+      document.getElementById('xp-summary-box').innerHTML = `
+        <div class="stack-md">
+          <div class="grid-4">
+            <div class="stat-card">
+              <div class="stat-label">Total XP</div>
+              <div class="stat-value">${xp.totalXp}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">${esc(xp.monthLabel)} XP</div>
+              <div class="stat-value">${xp.monthXp}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Monthly rank</div>
+              <div class="stat-value">${xp.monthlyRank ? `#${xp.monthlyRank}` : '—'}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Daily cap (${xp.todayXp}/${xp.dailyCap})</div>
+              <div class="meter" style="margin-top:12px;"><div class="meter-fill" style="width:${pct}%"></div></div>
+            </div>
           </div>
-          <div class="stat-card">
-            <div class="stat-label">${esc(xp.monthLabel)} XP</div>
-            <div class="stat-value">${xp.monthXp}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Monthly rank</div>
-            <div class="stat-value">${xp.monthlyRank ? `#${xp.monthlyRank}` : '—'}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-label">Daily cap (${xp.todayXp}/${xp.dailyCap})</div>
-            <div class="meter" style="margin-top:12px;"><div class="meter-fill" style="width:${pct}%"></div></div>
-          </div>
+
+          ${
+            xp.transactions.length
+              ? `<div class="stack-sm">
+                   <h3>Recent XP activity</h3>
+                   <div class="stack-sm">
+                     ${xp.transactions
+                       .slice(0, 8)
+                       .map(
+                         (tx) => `
+                       <div class="row-between small" style="padding:6px 0; border-bottom:1px solid var(--border);">
+                         <span>${esc(tx.reasonLabel)} (${esc(tx.refId)})</span>
+                         <span style="font-weight:700; color:${tx.amount >= 0 ? 'var(--moss)' : 'var(--vermilion)'};">
+                           ${tx.amount >= 0 ? '+' : ''}${tx.amount} XP · <span class="muted" style="font-weight:400;">${esc(timeAgo(tx.createdAt))}</span>
+                         </span>
+                       </div>
+                     `,
+                       )
+                       .join('')}
+                   </div>
+                 </div>`
+              : '<p class="small muted">No XP transactions yet. Validated reports earn +25 XP and confirmed community verifications earn +10 XP.</p>'
+          }
         </div>
-
-        ${
-          xp.transactions.length
-            ? `<div class="stack-sm">
-                 <h3>Recent XP activity</h3>
-                 <div class="stack-sm">
-                   ${xp.transactions
-                     .slice(0, 8)
-                     .map(
-                       (tx) => `
-                     <div class="row-between small" style="padding:6px 0; border-bottom:1px solid var(--border);">
-                       <span>${esc(tx.reasonLabel)} (${esc(tx.refId)})</span>
-                       <span style="font-weight:700; color:${tx.amount >= 0 ? 'var(--moss)' : 'var(--vermilion)'};">
-                         ${tx.amount >= 0 ? '+' : ''}${tx.amount} XP · <span class="muted" style="font-weight:400;">${esc(timeAgo(tx.createdAt))}</span>
-                       </span>
-                     </div>
-                   `,
-                     )
-                     .join('')}
-                 </div>
-               </div>`
-            : '<p class="small muted">No XP transactions yet. Validated reports earn +25 XP and confirmed community verifications earn +10 XP.</p>'
-        }
-      </div>
-    `;
+      `;
+    } else {
+      document.getElementById('xp-summary-box').innerHTML = `
+        <div class="row-between" style="flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 style="margin:0 0 4px;">Earn a place on the leaderboard</h3>
+            <p class="small muted" style="margin:0;">Sign in to report local issues, verify neighbourhood reports, and track your Local Hero XP.</p>
+          </div>
+          <a class="btn btn-primary" href="/login?next=/leaderboard">Sign in</a>
+        </div>
+      `;
+    }
 
     document.getElementById('lb-title').textContent = `${board.monthLabel} leaderboard`;
     document.getElementById('lb-count').textContent = `${board.totalParticipants} active citizen${board.totalParticipants === 1 ? '' : 's'}`;

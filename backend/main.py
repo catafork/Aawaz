@@ -98,6 +98,9 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Cross-Origin-Resource-Policy", "cross-origin")
+        # Static assets are unhashed ES modules/CSS; always revalidate so upgrades are picked up.
+        if request.url.path.startswith(("/static/", "/icons/")):
+            response.headers.setdefault("Cache-Control", "no-cache")
         if config.is_prod and "Content-Security-Policy" not in response.headers:
             response.headers["Content-Security-Policy"] = CSP_HEADER
         return response
